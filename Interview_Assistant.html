@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interview Assistant</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap">
+<style>
+/* VOICE: calm, professional, steady — the candidate should feel at ease
+   IDEA: a studio teleprompter the candidate reads from while the panel watches
+   PICTURE: the question itself, very large, with a draining timer strip
+   COLOUR and TYPE: deep sea #0a2540, sky #8fd3ff, white, signal pink #ff5c8a; Hanken Grotesk 300 large + 600
+   LAYOUT: setup column → full-screen stage, interviewer panel slides in from the right */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f3157;--bg3:#174070;--ink:#f4f8fc;--soft:#b9cde3;--sky:#8fd3ff;--pink:#ff5c8a;--line:#285585}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Hanken Grotesk',Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);padding:0 18px;font-weight:600}
+button:hover{background:var(--bg3)}
+button.primary{background:var(--sky);color:#0a2540;border-color:var(--sky)}
+button.primary:hover{background:#b8e5ff}
+button.on{background:var(--pink);border-color:var(--pink);color:#fff}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+input,select,textarea{background:#0b2b4d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;width:100%}
+textarea{resize:vertical}
+label{display:block;font-weight:600;margin-bottom:6px}
+.hidden{display:none!important}
+.muted{color:var(--soft)}
+/* setup */
+.setup{max-width:980px;margin:0 auto;padding:clamp(24px,5vw,64px) max(5vw,16px)}
+.setup h1{font-size:clamp(34px,5vw,52px);font-weight:300;line-height:1.05;margin:0 0 12px;text-wrap:balance}
+.setup>p{max-width:62ch;margin:0 0 32px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px}
+.full{grid-column:1/-1}
+.seg{display:flex;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg label{flex:1;margin:0;text-align:center;padding:14px;cursor:pointer;font-size:18px;background:var(--bg2)}
+.seg input{position:absolute;opacity:0;width:1px}
+.seg input:checked+span{color:#0a2540}
+.seg label:has(input:checked){background:var(--sky);color:#0a2540}
+.seg label:has(input:focus-visible){outline:3px solid var(--pink);outline-offset:-3px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.check{display:flex;gap:10px;align-items:center;font-weight:400;margin:0}
+.check input{width:20px;height:20px}
+details{margin-top:28px;border:1px solid var(--line);border-radius:12px;padding:16px 20px;background:var(--bg2)}
+summary{cursor:pointer;font-weight:600}
+.howto{margin-top:28px;padding:20px 24px;border-left:4px solid var(--pink);background:var(--bg2);border-radius:0 12px 12px 0}
+.howto ol{margin:8px 0 0;padding-left:22px}
+/* stage */
+.stage{position:fixed;inset:0;display:flex;flex-direction:column;padding:24px clamp(20px,5vw,72px);transition:padding .2s}
+body.panel-open .stage{padding-right:calc(400px + 32px)}
+.top{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:18px;color:var(--soft)}
+.top b{color:var(--ink)}
+.chip{padding:4px 14px;border-radius:999px;background:var(--sky);color:#0a2540;font-weight:700}
+.prog{height:6px;background:var(--bg2);border-radius:3px;margin-top:14px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--sky);transition:width .4s}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:1300px}
+.phase{font-size:clamp(18px,2vw,24px);color:var(--sky);font-weight:600;margin:0 0 18px}
+.q{font-size:clamp(30px,4.4vw,64px);font-weight:300;line-height:1.15;margin:0;text-wrap:balance;white-space:pre-wrap}
+.q.fade{animation:fade .45s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(14px)}}
+.sub{font-size:clamp(17px,1.6vw,22px);color:var(--soft);margin:22px 0 0;max-width:70ch}
+.timer{display:flex;align-items:center;gap:16px;margin:12px 0 18px}
+.tbar{flex:1;height:14px;border-radius:7px;background:var(--bg2);overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--sky);transition:width 1s linear}
+.tbar.low i{background:var(--pink)}
+.tleft{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:5.5ch;text-align:right}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+.controls .sp{flex:1}
+body.clean .controls{opacity:0;pointer-events:none}
+.keys{font-size:14px;color:var(--soft);margin-top:10px}
+body.clean .keys{display:none}
+/* panel */
+.panel{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:100vw;background:#0d2e52;border-left:1px solid var(--line);padding:22px;overflow-y:auto;z-index:5}
+.panel h3{margin:0 0 6px;font-size:20px}
+.panel section{border-bottom:1px solid var(--line);padding:16px 0}
+.scores{display:flex;gap:8px}
+.scores button{flex:1;padding:0;font-size:18px}
+.flags{display:flex;flex-wrap:wrap;gap:8px}
+.flags button{font-size:14px;min-height:40px;padding:0 12px}
+.log{font-size:14px;color:var(--soft);margin:8px 0 0;padding-left:18px}
+.mini{list-style:none;margin:0;padding:0;font-size:14px}
+.mini li{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #1c4675;cursor:pointer}
+.mini li.cur{color:var(--sky);font-weight:700}
+.mini .s{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* summary */
+.sum{max-width:1240px;margin:0 auto;padding:clamp(24px,5vw,56px) max(5vw,16px)}
+.sum h1{font-size:clamp(32px,4vw,48px);font-weight:300;margin:0 0 8px;line-height:1.05}
+.result{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline;margin:20px 0 28px}
+.big{font-size:clamp(48px,7vw,84px);font-weight:700;line-height:1}
+.band{font-size:24px;font-weight:700;padding:6px 18px;border-radius:999px}
+.b-go{background:#3fd29a;color:#06261b}.b-hold{background:#ffd166;color:#2a1d00}.b-no{background:var(--pink);color:#fff}.b-na{background:var(--bg3)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:600}
+td select{width:auto}
+td textarea{min-height:44px}
+.num{text-align:right;white-space:nowrap}
+@media(max-width:900px){body.panel-open .stage{padding-right:24px}.panel{width:100vw}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.q.fade{animation:none}.tbar i,.prog i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<main id="setup" class="setup">
+  <h1>Interview assistant</h1>
+  <p class="muted">Share this tab in Microsoft Teams. The assistant greets the candidate, shows each question in large text and reads it aloud, and times the answer while you watch and score.</p>
+  <form id="form" class="grid" autocomplete="off">
+    <div><label for="cand">Candidate name</label><input id="cand" required placeholder="e.g. Ananya Rao"></div>
+    <div><label for="intv">Interviewer name</label><input id="intv" placeholder="e.g. Puneeth"></div>
+    <div class="full"><label>Track</label>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="track" value="technical" checked><span>Technical</span></label>
+        <label><input type="radio" name="track" value="functional"><span>Functional</span></label>
+      </div>
+      <p class="muted" style="margin:6px 0 0">Technical uses only technical questions. Functional uses only functional questions.</p>
+    </div>
+    <div><label for="count">Number of questions</label><select id="count"></select></div>
+    <div><label for="secs">Time per question</label>
+      <select id="secs"><option value="90">1.5 minutes</option><option value="120">2 minutes</option><option value="180" selected>3 minutes</option><option value="240">4 minutes</option><option value="300">5 minutes</option></select></div>
+    <div><label for="voice">Voice</label><select id="voice"><option value="">Default voice</option></select></div>
+    <div><label for="rate">Speaking speed</label><select id="rate"><option value="0.85">Slow</option><option value="0.95" selected>Normal</option><option value="1.1">Fast</option></select></div>
+    <div class="full row">
+      <label class="check"><input type="checkbox" id="speakOn" checked> Read questions aloud</label>
+      <label class="check"><input type="checkbox" id="shuffle" checked> Pick questions at random</label>
+      <label class="check"><input type="checkbox" id="auto"> Move on automatically when time runs out</label>
+    </div>
+    <div class="full row"><button class="primary" type="submit">Start interview</button><button type="button" id="testVoice">Test voice</button><span id="msg" class="muted" role="status"></span></div>
+  </form>
+
+  <details>
+    <summary>Edit question banks</summary>
+    <p class="muted">One question per line: <b>Category | Question | What a good answer covers</b>. Changes stay in this browser.</p>
+    <div class="grid">
+      <div><label for="bankT">Technical</label><textarea id="bankT" rows="14"></textarea></div>
+      <div><label for="bankF">Functional</label><textarea id="bankF" rows="14"></textarea></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button type="button" id="saveBank">Save banks</button><button type="button" id="resetBank">Restore default questions</button><span id="bankMsg" class="muted" role="status"></span></div>
+  </details>
+
+  <div class="howto">
+    <b>Using it in Teams</b>
+    <ol>
+      <li>Open this page in Chrome or Edge and fill in the details above.</li>
+      <li>In Teams, click Share → choose this browser window and turn on <b>Include sound</b> so the candidate hears the voice.</li>
+      <li>Press Start. Press <b>H</b> to hide the buttons so the candidate sees only the question.</li>
+      <li>Score with keys <b>1–5</b> without opening the panel. Press <b>P</b> for the panel only when you’re not sharing it, or share just the left screen area.</li>
+    </ol>
+  </div>
+</main>
+
+<section id="stage" class="stage hidden" aria-live="polite">
+  <div class="top"><span class="chip" id="tTrack"></span><span>Candidate: <b id="tName"></b></span><span id="tCount"></span><span id="tScore" class="muted"></span></div>
+  <div class="prog"><i id="prog"></i></div>
+  <div class="center">
+    <p class="phase" id="phase"></p>
+    <h2 class="q" id="qText"></h2>
+    <p class="sub" id="sub"></p>
+  </div>
+  <div class="timer" id="timerRow"><div class="tbar" id="tbar"><i id="tfill"></i></div><span class="tleft" id="tleft"></span></div>
+  <div class="controls">
+    <button id="bPrev">← Back</button>
+    <button id="bSay">Read again</button>
+    <button id="bPause">Pause timer</button>
+    <button class="primary" id="bNext">Next →</button>
+    <span class="sp"></span>
+    <button id="bPanel">Interviewer panel</button>
+    <button id="bHide">Hide buttons</button>
+    <button id="bEnd">End interview</button>
+  </div>
+  <p class="keys">Keys: → next · ← back · R read again · Space pause · 1–5 score · H hide/show buttons · P panel · F full screen</p>
+</section>
+
+<aside id="panel" class="panel hidden" aria-label="Interviewer panel">
+  <section style="padding-top:0"><h3>Interviewer only</h3><p class="muted" style="margin:0">Don’t share this panel. Close it with P.</p></section>
+  <section><h3>What a good answer covers</h3><p id="pLook" style="margin:0"></p></section>
+  <section><h3>Score this answer</h3><div class="scores" id="scoreBtns"></div></section>
+  <section><h3>Monitoring</h3>
+    <div class="flags" id="flagBtns"></div>
+    <ul class="log" id="flagLog"></ul></section>
+  <section><h3>Notes</h3><textarea id="pNote" rows="3" placeholder="Notes on this answer"></textarea></section>
+  <section><h3>Ask a follow-up</h3><textarea id="fuText" rows="2" placeholder="Type a follow-up question"></textarea>
+    <div class="row" style="margin-top:8px"><button id="fuGo">Show and read to candidate</button></div></section>
+  <section style="border:0"><h3>All questions</h3><ul class="mini" id="mini"></ul></section>
+</aside>
+
+<main id="summary" class="sum hidden">
+  <h1 id="sTitle"></h1>
+  <p class="muted" id="sMeta"></p>
+  <div class="result"><span class="big" id="sAvg"></span><span class="band" id="sBand"></span><span class="muted">Average of scored answers out of 5. Select from 3.5, Hold 2.75–3.49, below that Not selected.</span></div>
+  <table class="stack"><thead><tr><th>#</th><th>Category</th><th>Question</th><th>Score</th><th>Flags</th><th>Notes</th></tr></thead><tbody id="sBody"></tbody></table>
+  <label for="sOverall" style="margin-top:24px">Overall comments</label><textarea id="sOverall" rows="3"></textarea>
+  <div class="row" style="margin-top:20px"><button class="primary" id="sCopy">Copy summary</button><button id="sBack">Back to interview</button><button id="sNew">New candidate</button><span id="sMsg" class="muted" role="status"></span></div>
+</main>
+
+<script>
+{
+const DEF_T=`Java | What is the difference between a class and an object? Give an example. | Class is the blueprint, object is an instance; a sensible real example
+Java | Explain inheritance and method overriding. | extends keyword; child redefines parent method; decided at runtime
+Java | What is the difference between method overloading and overriding? | Same name with different parameters vs same signature in subclass; compile time vs runtime
+Java | Abstract class or interface — when would you use each? | Partial implementation and state vs a contract; multiple interfaces allowed
+Java | How do you handle exceptions in Java? | try, catch, finally; throw vs throws; never swallow errors silently
+Java | What is the difference between checked and unchecked exceptions? | Checked must be handled or declared; unchecked are runtime errors such as NullPointerException
+Java | Why is String immutable, and when would you use StringBuilder? | Safety and string pool; StringBuilder for building text in loops
+Java | ArrayList or HashMap — which would you use to look up an account by account number, and why? | HashMap gives direct lookup by key; ArrayList needs a search
+SQL | What is a primary key and a foreign key? | Unique row identifier vs link to another table’s key
+SQL | What is the difference between INNER JOIN and LEFT JOIN? | Only matching rows vs all rows from the left table
+SQL | What is the difference between WHERE and HAVING? | WHERE filters rows before grouping, HAVING filters groups after
+SQL | Tables CUSTOMER(id, name) and ACCOUNT(acc_no, cust_id, balance). Describe a query to show each customer’s total balance. | JOIN on id = cust_id, GROUP BY customer, SUM(balance)
+SQL | What is normalisation, and why do we do it? | Remove duplication; 1NF, 2NF, 3NF in simple words
+Logic | How would you find duplicate account numbers in a list? | Use a set or map; mentions efficiency
+Logic | How would you reverse a string without a built-in reverse function? | Loop from the end, or swap characters from both ends
+Logic | A program shows the wrong total balance. How do you debug it? | Reproduce, check inputs, logs, breakpoints, isolate the step
+General | What is an API, and what is REST? | Contract between systems; HTTP methods; JSON
+General | What is Git used for? Name three commands you know. | Version control; commit, push, pull, branch, merge
+General | What is the difference between an online transaction and a batch job? | Real-time single request vs scheduled bulk processing
+T24 | Have you heard of Temenos T24 or Transact? What do you know about its technology? | Awareness only — jBC or Infobasic, L3 Java; no penalty for no`;
+const DEF_F=`Banking | What is the difference between a savings account and a current account? | Interest, transaction limits, who uses each
+Banking | How does a bank make money? | Interest spread, fees, commissions
+Banking | What is a fixed deposit, and what happens if it is closed early? | Tenor, rate, reduced interest or penalty
+Banking | Explain debit and credit in a customer account. | Direction of money; bank’s view vs customer’s view
+Banking | What is KYC, and why is it mandatory? | Identity, address proof, anti–money laundering, regulation
+Banking | What is a core banking system? | Central ledger, real-time, all branches and channels on one system
+Banking | What are NEFT, RTGS and IMPS, and when would you use each? | Batch vs real-time high value vs instant 24×7
+Loans | Walk me through the life of a loan, from application to closure. | Application, sanction, disbursement, EMI, overdue, closure
+Loans | What makes up an EMI? | Principal plus interest; reducing balance
+Loans | What is an NPA? | Loan overdue beyond 90 days; impact on the bank
+Loans | What is an overdraft? | Withdraw beyond balance up to a limit; interest on used amount
+Process | What is interest accrual versus interest capitalisation? | Daily calculation vs periodic posting to the account
+Process | What is end-of-day or close-of-business processing, and why is it needed? | Batch jobs, interest, charges, date change
+Process | What is a general ledger, and how does a customer transaction reach it? | Accounting books; postings roll up by category
+Process | Describe the steps to onboard a new customer and open an account. | KYC, customer record, account, approvals, welcome kit
+Process | What is a standing instruction? | Automatic repeat payment set by the customer
+Scenario | A customer says money left their account but didn’t reach the payee. What do you check? | Transaction status, reference, beneficiary details, reversal
+Scenario | A customer complains about a wrong charge on their account. How do you handle it? | Listen, verify charge rule, explain or reverse, escalate
+Scenario | A customer wants to close a 1-year deposit after 6 months. What does the bank do? | Recalculate interest at the applicable rate, penalty, pay out
+T24 | Have you heard of Temenos T24 or Transact? What do you know about it? | Awareness only — modules, used by banks worldwide; no penalty for no`;
+
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const parse=txt=>txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split('|').map(s=>s.trim());return p.length>=2?{cat:p[0],q:p[1],look:p[2]||''}:{cat:'General',q:p[0],look:''}});
+const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+$('bankT').value=store.get('ia_bankT')||DEF_T;
+$('bankF').value=store.get('ia_bankF')||DEF_F;
+['intv','secs','rate'].forEach(k=>{const v=store.get('ia_'+k);if(v)$(k).value=v});
+
+function fillCount(){
+  const track=document.querySelector('input[name=track]:checked').value;
+  const n=parse($(track==='technical'?'bankT':'bankF').value).length;
+  const keep=+$('count').value||8;
+  $('count').innerHTML='';
+  for(let i=3;i<=n;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' questions';$('count').appendChild(o)}
+  $('count').value=String(Math.min(keep,n));
+}
+document.querySelectorAll('input[name=track]').forEach(r=>r.addEventListener('change',fillCount));
+fillCount();
+
+$('saveBank').addEventListener('click',()=>{store.set('ia_bankT',$('bankT').value);store.set('ia_bankF',$('bankF').value);fillCount();$('bankMsg').textContent='Saved.'});
+$('resetBank').addEventListener('click',()=>{$('bankT').value=DEF_T;$('bankF').value=DEF_F;store.set('ia_bankT',DEF_T);store.set('ia_bankF',DEF_F);fillCount();$('bankMsg').textContent='Default questions restored.'});
+
+/* voices */
+const hasTTS='speechSynthesis' in window;
+let voices=[];
+function loadVoices(){
+  if(!hasTTS)return;
+  voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+  const sel=$('voice'),cur=sel.value||store.get('ia_voice')||'';
+  sel.innerHTML='<option value="">Default voice</option>';
+  voices.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});
+  const pick=voices.find(v=>v.name===cur)||voices.find(v=>/en-IN/i.test(v.lang));
+  if(pick)sel.value=pick.name;
+}
+if(hasTTS){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}else{$('msg').textContent='This browser can’t speak; questions will be shown only.'}
+function speak(t){
+  if(!hasTTS||!S.speak)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=voices.find(v=>v.name===S.voiceName);if(v)u.voice=v;u.rate=S.rate;speechSynthesis.speak(u)}catch(e){}
+}
+$('testVoice').addEventListener('click',()=>{readSettings();speak('Hello. This is how I will sound to the candidate.')});
+
+/* state */
+const S={};
+function readSettings(){
+  S.cand=$('cand').value.trim()||'Candidate';S.intv=$('intv').value.trim();
+  S.track=document.querySelector('input[name=track]:checked').value;
+  S.count=+$('count').value;S.secs=+$('secs').value;S.speak=$('speakOn').checked;
+  S.voiceName=$('voice').value;S.rate=+$('rate').value;S.auto=$('auto').checked;S.shuffle=$('shuffle').checked;
+  ['intv','secs','rate'].forEach(k=>store.set('ia_'+k,$(k).value));store.set('ia_voice',S.voiceName);
+}
+let steps=[],idx=0,timer=null,paused=false,started=null;
+const trackName=()=>S.track==='technical'?'Technical':'Functional';
+
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();readSettings();
+  let bank=parse($(S.track==='technical'?'bankT':'bankF').value);
+  if(S.shuffle)bank=shuffle(bank);
+  bank=bank.slice(0,S.count);
+  const first=S.cand.split(' ')[0];
+  steps=[
+    {kind:'greet',phase:'Welcome',q:`Hello ${first}, welcome to your KoreMinds interview.`,
+     say:`Hello ${first}, and welcome to your KoreMinds interview for the ${trackName()} role. I am the interview assistant. I will show each question on the screen and read it out. Please answer out loud, and take your time. ${S.intv?S.intv+' is your interviewer today. ':''}When you are ready, we will begin.`,
+     sub:`${trackName()} round · ${bank.length} questions · about ${Math.round(S.secs/60*bank.length)+5} minutes. Please keep your camera on and answer out loud.`},
+    {kind:'warm',phase:'Warm-up',cat:'Introduction',q:'Please introduce yourself — your education, a project you enjoyed, and why you are interested in banking software.',look:'Clear, structured, confident; relevant project; genuine interest'},
+    ...bank.map((b,i)=>({kind:'q',phase:`Question ${i+1} of ${bank.length} · ${b.cat}`,cat:b.cat,q:b.q,look:b.look,n:i+1})),
+    {kind:'close',phase:'Thank you',q:`Thank you, ${first}. That’s the end of the questions.`,
+     say:`Thank you, ${first}. That is the end of the questions. Do you have any questions for us? Our team will share the next steps with you soon.`,
+     sub:'Do you have any questions for us? Our team will share next steps soon.'}
+  ];
+  steps.forEach(s=>{s.score=0;s.flags=[];s.note='';s.left=S.secs});
+  started=new Date();idx=0;
+  $('setup').classList.add('hidden');$('summary').classList.add('hidden');$('stage').classList.remove('hidden');
+  $('tTrack').textContent=trackName();$('tName').textContent=S.cand;
+  buildPanel();show(true);
+});
+
+/* stage */
+const scorable=s=>s.kind==='q'||s.kind==='warm';
+function show(say){
+  const s=steps[idx];
+  $('phase').textContent=s.phase;
+  const q=$('qText');q.textContent=s.q;q.classList.remove('fade');void q.offsetWidth;q.classList.add('fade');
+  $('sub').textContent=s.sub||'';
+  const qs=steps.filter(x=>x.kind==='q').length;
+  $('tCount').textContent=s.kind==='q'?`Question ${s.n} of ${qs}`:'';
+  $('prog').style.width=(idx/(steps.length-1)*100)+'%';
+  $('timerRow').classList.toggle('hidden',!scorable(s));
+  $('bNext').textContent=idx===steps.length-1?'Finish →':'Next →';
+  paused=false;$('bPause').textContent='Pause timer';
+  renderTimer();updatePanel();
+  if(say)speak(s.say||(s.kind==='q'?`Question ${s.n}. ${s.q}`:s.q));
+}
+function renderTimer(){
+  const s=steps[idx];if(!scorable(s))return;
+  $('tfill').style.width=(s.left/S.secs*100)+'%';
+  $('tbar').classList.toggle('low',s.left<=30);
+  $('tleft').textContent=s.left>0?fmt(s.left)+(paused?' paused':''):'Time’s up';
+}
+timer=setInterval(()=>{
+  if($('stage').classList.contains('hidden')||paused)return;
+  const s=steps[idx];if(!s||!scorable(s)||s.left<=0)return;
+  s.left--;renderTimer();
+  if(s.left===0){speak('Time is up. Please finish your answer.');if(S.auto)setTimeout(()=>{if(steps[idx]===s)go(1)},4000)}
+},1000);
+function go(d){
+  if(hasTTS)try{speechSynthesis.cancel()}catch(e){}
+  saveNote();
+  const n=idx+d;
+  if(n>=steps.length){finish();return}
+  if(n<0)return;
+  idx=n;show(true);
+}
+$('bNext').addEventListener('click',()=>go(1));
+$('bPrev').addEventListener('click',()=>go(-1));
+$('bSay').addEventListener('click',()=>show(true));
+$('bPause').addEventListener('click',togglePause);
+function togglePause(){paused=!paused;$('bPause').textContent=paused?'Resume timer':'Pause timer';renderTimer()}
+$('bHide').addEventListener('click',()=>document.body.classList.toggle('clean'));
+$('bPanel').addEventListener('click',togglePanel);
+$('bEnd').addEventListener('click',finish);
+function togglePanel(){const p=$('panel');p.classList.toggle('hidden');document.body.classList.toggle('panel-open',!p.classList.contains('hidden'))}
+
+/* panel */
+const FLAGS=['Looking away often','Possible outside help','Reading from screen','Audio or video issue','Strong answer'];
+function buildPanel(){
+  $('scoreBtns').innerHTML=[1,2,3,4,5].map(n=>`<button data-s="${n}" aria-label="Score ${n}">${n}</button>`).join('');
+  $('flagBtns').innerHTML=FLAGS.map((f,i)=>`<button data-f="${i}">${f}</button>`).join('');
+}
+$('scoreBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setScore(+b.dataset.s)});
+$('flagBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=steps[idx];s.flags.push(FLAGS[+b.dataset.f]+' ('+fmt(S.secs-s.left)+')');updatePanel()});
+function setScore(n){const s=steps[idx];if(!scorable(s))return;s.score=s.score===n?0:n;updatePanel()}
+function saveNote(){const s=steps[idx];if(s)s.note=$('pNote').value}
+$('pNote').addEventListener('input',saveNote);
+function updatePanel(){
+  const s=steps[idx];
+  $('pLook').textContent=s.look||'—';
+  document.querySelectorAll('#scoreBtns button').forEach(b=>{b.classList.toggle('on',+b.dataset.s===s.score);b.disabled=!scorable(s)});
+  $('pNote').value=s.note||'';
+  const log=$('flagLog');log.innerHTML='';s.flags.forEach(f=>{const li=document.createElement('li');li.textContent=f;log.appendChild(li)});
+  const mini=$('mini');mini.innerHTML='';
+  steps.forEach((x,i)=>{if(!scorable(x))return;const li=document.createElement('li');if(i===idx)li.className='cur';
+    const a=document.createElement('span');a.textContent=(x.kind==='warm'?'Intro':'Q'+x.n)+' · '+x.cat;
+    const b=document.createElement('span');b.className='s';b.textContent=x.score?x.score+'/5':'not scored';
+    li.append(a,b);li.addEventListener('click',()=>{saveNote();idx=i;show(false)});mini.appendChild(li)});
+  const sc=steps.filter(x=>scorable(x)&&x.score);
+  $('tScore').textContent=document.body.classList.contains('panel-open')&&sc.length?'Avg '+(sc.reduce((a,x)=>a+x.score,0)/sc.length).toFixed(2):'';
+}
+$('fuGo').addEventListener('click',()=>{
+  const t=$('fuText').value.trim();if(!t)return;
+  const fu={kind:'q',phase:'Follow-up question',cat:'Follow-up',q:t,look:'Your own follow-up',n:'+',score:0,flags:[],note:'',left:S.secs};
+  saveNote();steps.splice(idx+1,0,fu);idx++;$('fuText').value='';show(true);
+});
+
+/* keys */
+document.addEventListener('keydown',e=>{
+  if($('stage').classList.contains('hidden'))return;
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const k=e.key.toLowerCase();
+  if(k==='arrowright'){e.preventDefault();go(1)}
+  else if(k==='arrowleft'){e.preventDefault();go(-1)}
+  else if(k==='r')show(true);
+  else if(k===' '){e.preventDefault();togglePause()}
+  else if(k==='h')document.body.classList.toggle('clean');
+  else if(k==='p')togglePanel();
+  else if(k==='f'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(err){}}
+  else if(/^[1-5]$/.test(k)){setScore(+k);const s=steps[idx];$('tScore').textContent=s.score?'✓':'';setTimeout(updatePanel,700)}
+});
+
+/* summary */
+function band(avg){if(avg===null)return['Not scored','b-na'];if(avg>=3.5)return['Select','b-go'];if(avg>=2.75)return['Hold','b-hold'];return['Not selected','b-no']}
+function calc(){const sc=steps.filter(x=>scorable(x)&&x.score);return sc.length?sc.reduce((a,x)=>a+x.score,0)/sc.length:null}
+function finish(){
+  saveNote();if(hasTTS)try{speechSynthesis.cancel()}catch(e){}
+  document.body.classList.remove('panel-open','clean');$('panel').classList.add('hidden');
+  $('stage').classList.add('hidden');$('summary').classList.remove('hidden');
+  $('sTitle').textContent=`${S.cand} · ${trackName()} interview`;
+  $('sMeta').textContent=`${started.toLocaleString()}${S.intv?' · Interviewer: '+S.intv:''}`;
+  const tb=$('sBody');tb.innerHTML='';
+  steps.forEach((x,i)=>{if(!scorable(x))return;
+    const tr=document.createElement('tr');
+    const c=t=>{const td=document.createElement('td');td.textContent=t;tr.appendChild(td);return td};
+    c(x.kind==='warm'?'Intro':String(x.n));c(x.cat);c(x.q);
+    const td=document.createElement('td');const sel=document.createElement('select');sel.setAttribute('aria-label','Score');
+    ['–',1,2,3,4,5].forEach((v,j)=>{const o=document.createElement('option');o.value=j;o.textContent=v;sel.appendChild(o)});
+    sel.value=x.score;sel.addEventListener('change',()=>{x.score=+sel.value;renderResult()});td.appendChild(sel);tr.appendChild(td);
+    c(x.flags.join('; ')||'—');
+    const tn=document.createElement('td');const ta=document.createElement('textarea');ta.value=x.note;ta.setAttribute('aria-label','Notes');ta.addEventListener('input',()=>x.note=ta.value);tn.appendChild(ta);tr.appendChild(tn);
+    tb.appendChild(tr)});
+  renderResult();
+}
+function renderResult(){const a=calc();$('sAvg').textContent=a===null?'—':a.toFixed(2);const [t,c]=band(a);$('sBand').textContent=t;$('sBand').className='band '+c}
+$('sCopy').addEventListener('click',()=>{
+  const a=calc();const lines=[`${S.cand} — ${trackName()} interview`,`Date: ${started.toLocaleString()}${S.intv?' | Interviewer: '+S.intv:''}`,`Average: ${a===null?'not scored':a.toFixed(2)+' / 5'} | Recommendation: ${band(a)[0]}`,''];
+  steps.forEach(x=>{if(!scorable(x))return;lines.push(`${x.kind==='warm'?'Intro':'Q'+x.n} [${x.cat}] ${x.q}`);lines.push(`  Score: ${x.score||'–'}${x.flags.length?' | Flags: '+x.flags.join('; '):''}${x.note?' | Notes: '+x.note:''}`)});
+  const o=$('sOverall').value.trim();if(o)lines.push('','Overall: '+o);
+  const txt=lines.join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>$('sMsg').textContent='Summary copied — paste it into email or Teams chat to HR.').catch(()=>$('sMsg').textContent='Copy was blocked by the browser. Select the table and copy it manually.');
+});
+$('sBack').addEventListener('click',()=>{$('summary').classList.add('hidden');$('stage').classList.remove('hidden');show(false)});
+$('sNew').addEventListener('click',()=>{$('summary').classList.add('hidden');$('setup').classList.remove('hidden');$('cand').value='';$('sOverall').value='';$('sMsg').textContent='';$('cand').focus()});
+}
+</script>
+</body>
+</html>
